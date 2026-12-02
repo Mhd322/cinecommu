@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ciné Commu — regarder ensemble en direct</title>
+<style>
+  :root {
+    --bg: #0e0f13; --panel: #171920; --panel2: #1f222b; --line: #2a2e39;
+    --text: #e9eaee; --muted: #8b90a0; --accent: #ff4d5e; --accent2: #ff7a59; --ok: #3ddc97;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; border-radius: 10px; padding: 9px 14px; background: var(--panel2); }
+  button:hover { filter: brightness(1.15); }
+  button.primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; font-weight: 600; }
+  input, select { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; outline: none; min-width: 0; }
+  input:focus, select:focus { border-color: var(--accent); }
+  .hidden { display: none !important; }
+
+  /* ---------- Accueil ---------- */
+  #home { min-height: 100%; display: grid; place-items: center; padding: 24px;
+    background: radial-gradient(circle at 20% 10%, #ff4d5e22, transparent 40%), radial-gradient(circle at 80% 90%, #4dabf722, transparent 40%); }
+  .card { width: min(420px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 28px; }
+  .logo { font-size: 28px; font-weight: 800; margin: 0 0 4px; }
+  .logo span { color: var(--accent); }
+  .sub { color: var(--muted); margin: 0 0 22px; }
+  .field { display: grid; gap: 6px; margin-bottom: 14px; }
+  .field label { font-size: 13px; color: var(--muted); }
+  .row { display: flex; gap: 8px; }
+  .row > input { flex: 1; }
+  #homeErr { color: var(--accent); min-height: 20px; margin: 4px 0 0; font-size: 14px; }
+
+  /* ---------- Salon ---------- */
+  #room { height: 100%; display: grid; grid-template-rows: auto 1fr; }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header .logo { font-size: 20px; margin: 0; }
+  .pill { padding: 4px 10px; border-radius: 999px; background: var(--panel2); font-size: 13px; color: var(--muted); }
+  .live { color: #fff; background: var(--accent); font-weight: 700; letter-spacing: .5px; }
+  .spacer { flex: 1; }
+  main { display: grid; grid-template-columns: 1fr 340px; min-height: 0; }
+  .stage { display: flex; flex-direction: column; min-height: 0; overflow: auto; padding: 16px; gap: 12px; }
+  #playerWrap { position: relative; width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 14px; overflow: hidden; flex-shrink: 0; }
+  #playerWrap:fullscreen { border-radius: 0; }
+  #playerWrap video, #playerWrap iframe, #ytHolder { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  #blocker { position: absolute; inset: 0; z-index: 2; }
+  #empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); text-align: center; padding: 20px; z-index: 1; }
+  #tapToSync { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; background: #000a; }
+  #tapToSync button { font-size: 18px; padding: 14px 22px; }
+  #reactions { position: absolute; inset: 0; pointer-events: none; z-index: 3; overflow: hidden; }
+  .floater { position: absolute; bottom: -40px; font-size: 34px; animation: rise 2.6s ease-out forwards; }
+  @keyframes rise { to { transform: translateY(-110%) scale(1.3); opacity: 0; } }
+
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .bar input[type=range] { width: 110px; padding: 0; accent-color: var(--accent); }
+  .emoji { background: transparent; font-size: 22px; padding: 4px 6px; }
+  .hostPanel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 10px; }
+  .hostPanel h3 { margin: 0; font-size: 14px; color: var(--accent2); }
+  .hint { color: var(--muted); font-size: 13px; margin: 0; }
+
+  aside { border-left: 1px solid var(--line); background: var(--panel); display: grid; grid-template-rows: auto 1fr auto; min-height: 0; }
+  .tabs { display: flex; border-bottom: 1px solid var(--line); }
+  .tabs button { flex: 1; border-radius: 0; background: transparent; padding: 12px; color: var(--muted); }
+  .tabs button.on { color: var(--text); box-shadow: inset 0 -2px var(--accent); }
+  #chatLog, #userList { overflow-y: auto; padding: 12px; min-height: 0; }
+  .msg { margin: 0 0 8px; word-wrap: break-word; }
+  .msg b { font-weight: 600; }
+  .msg .tag { font-size: 11px; background: var(--accent); color: #fff; border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+  .msg.sys { color: var(--muted); font-size: 13px; font-style: italic; }
+  .user { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .user .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .user button { padding: 4px 8px; font-size: 12px; }
+  #chatForm { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--line); }
+  #chatForm input { flex: 1; }
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--panel2); border: 1px solid var(--line);
+    padding: 10px 16px; border-radius: 10px; z-index: 10; transition: opacity .3s; }
+
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    .stage { overflow: visible; }
+    aside { border-left: 0; border-top: 1px solid var(--line); min-height: 50vh; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== Accueil ===== -->
+<section id="home">
+  <form class="card" id="joinForm">
+    <h1 class="logo">Ciné<span>Commu</span></h1>
+    <p class="sub">Regarde des films en direct avec ta commu, jusqu'à 200 personnes par salon.</p>
+    <div class="field">
+      <label for="nameIn">Ton pseudo</label>
+      <input id="nameIn" maxlength="24" placeholder="ex : Nova" required autocomplete="off" />
+    </div>
+    <div class="field">
+      <label for="roomIn">Code du salon</label>
+      <div class="row">
+        <input id="roomIn" maxlength="32" placeholder="ex : soiree-horreur" required autocomplete="off" />
+        <button type="button" id="randomRoom" title="Générer un code">🎲</button>
+      </div>
+    </div>
+    <button class="primary" style="width:100%">Entrer dans le salon</button>
+    <p id="homeErr"></p>
+  </form>
+</section>
+
+<!-- ===== Salon ===== -->
+<section id="room" class="hidden">
+  <header>
+    <h1 class="logo">Ciné<span>Commu</span></h1>
+    <span class="pill live">● LIVE</span>
+    <span class="pill" id="roomName"></span>
+    <span class="pill" id="count">0/200</span>
+    <span class="spacer"></span>
+    <button id="copyLink">🔗 Copier le lien d'invitation</button>
+  </header>
+  <main>
+    <div class="stage">
+      <div id="playerWrap">
+        <div id="empty">En attente que l'hôte lance une vidéo… 🍿</div>
+        <video id="video" class="hidden" playsinline preload="auto"></video>
+        <div id="ytHolder" class="hidden"><div id="yt"></div></div>
+        <div id="blocker" class="hidden" title="Seul l'hôte contrôle la lecture"></div>
+        <div id="reactions"></div>
+        <div id="tapToSync" class="hidden"><button class="primary">▶ Rejoindre le direct</button></div>
+      </div>
+
+      <div class="bar">
+        <span id="roleBadge" class="pill"></span>
+        <span id="syncInfo" class="pill">—</span>
+        <span class="spacer"></span>
+        🔊 <input type="range" id="vol" min="0" max="100" value="80" />
+        <button id="resync" title="Se recaler sur l'hôte">⟳ Resync</button>
+        <button id="fs" title="Plein écran">⛶</button>
+      </div>
+      <div class="bar" id="emojiBar"></div>
+
+      <div class="hostPanel hidden" id="hostPanel">
+        <h3>👑 Contrôles de l'hôte</h3>
+        <div class="row">
+          <input id="srcIn" placeholder="Lien YouTube, .mp4, .mkv, .avi, .m3u8, lien VLC…" />
+          <button class="primary" id="loadBtn">Lancer</button>
+        </div>
+        <div class="row" style="align-items:center;flex-wrap:wrap">
+          <label class="hint" style="display:flex;gap:6px;align-items:center;cursor:pointer">
+            <input type="checkbox" id="forceCompat" /> Forcer le mode compatible VLC
+          </label>
+          <span class="spacer"></span>
+          <button id="compatBtn" class="hidden" title="Recharge la vidéo actuelle via le serveur">🔧 Pas d'image ou de son ? Mode compatible</button>
+        </div>
+        <div class="row">
+          <select id="localVideos" style="flex:1"><option value="">— Films du dossier /videos —</option></select>
+          <button id="refreshVideos" title="Rafraîchir">↻</button>
+        </div>
+        <p class="hint">Tu contrôles la lecture (play, pause, avancer) pour tout le monde. Les formats que le navigateur ne lit pas (mkv, avi, HEVC, son AC3/DTS, liens http, flux IPTV…) passent automatiquement par le <b>mode compatible VLC</b> : le serveur les convertit à la volée. Dépose aussi tes fichiers dans le dossier <code>videos/</code> du serveur pour les voir ici.</p>
+      </div>
+    </div>
+
+    <aside>
+      <div class="tabs">
+        <button class="on" data-tab="chatLog">💬 Chat</button>
+        <button data-tab="userList">👥 Spectateurs <span id="count2"></span></button>
+      </div>
+      <div style="min-height:0;display:grid">
+        <div id="chatLog"></div>
+        <div id="userList" class="hidden"></div>
+      </div>
+      <form id="chatForm">
+        <input id="chatIn" maxlength="400" placeholder="Écris un message…" autocomplete="off" />
+        <button class="primary">➤</button>
+      </form>
+    </aside>
+  </main>
+</section>
+
+<div id="toast" style="opacity:0"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/hls.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+const socket = io();
+let me = null, roomId = null, state = null, clockOffset = 0;
+const amHost = () => state && state.hostId === me;
+
+/* ---------- Horloge serveur (pour une synchro précise) ---------- */
+function measureClock() {
+  const t0 = Date.now();
+  socket.emit('ping-time', (serverNow) => {
+    const t1 = Date.now();
+    clockOffset = serverNow - (t0 + t1) / 2;
+  });
+}
+const serverNow = () => Date.now() + clockOffset;
+function targetTime(s) { return s.playing ? s.time + (serverNow() - s.serverTime) / 1000 : s.time; }
+
+/* ---------- Accueil ---------- */
+const params = new URLSearchParams(location.search);
+$('#roomIn').value = params.get('salon') || '';
+$('#nameIn').value = localStorage.getItem('pseudo') || '';
+$('#randomRoom').onclick = () => {
+  const w = ['popcorn', 'cine', 'nuit', 'film', 'soiree', 'ecran', 'bobine'];
+  $('#roomIn').value = w[Math.random() * w.length | 0] + '-' + Math.random().toString(36).slice(2, 6);
+};
+$('#joinForm').onsubmit = (e) => {
+  e.preventDefault();
+  const name = $('#nameIn').value.trim(), room = $('#roomIn').value.trim();
+  localStorage.setItem('pseudo', name);
+  socket.emit('join', { name, room }, (res) => {
+    if (!res.ok) { $('#homeErr').textContent = res.error; return; }
+    me = res.you; roomId = res.room;
+    history.replaceState(null, '', '?salon=' + roomId);
+    $('#home').classList.add('hidden');
+    $('#room').classList.remove('hidden');
+    $('#roomName').textContent = '# ' + roomId;
+    measureClock();
+  });
+};
+socket.on('disconnect', () => toast('Connexion perdue… reconnexion'));
+socket.on('connect', () => { if (roomId) location.reload(); });
+
+/* ---------- Lecteur (YouTube ou fichier vidéo) ---------- */
+const video = $('#video');
+let kind = null, yt = null, ytReady = false, currentSrc = null;
+
+function youtubeId(url) {
+  const m = url.match(/(?:youtube\.com\/(?:watch\?.*v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/);
+  return m ? m[1] : null;
+}
+function loadYTApi() {
+  return new Promise((resolve) => {
+    if (window.YT && YT.Player) return resolve();
+    window.onYouTubeIframeAPIReady = resolve;
+    const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(s);
+  });
+}
+
+let hls = null;
+const player = {
+  async load(src, startAt) {
+    currentSrc = src;
+    errorHandledFor = null;
+    $('#empty').classList.add('hidden');
+    const id = youtubeId(src);
+    if (id) {
+      kind = 'yt';
+      if (hls) { hls.destroy(); hls = null; }
+      video.pause(); video.removeAttribute('src'); video.classList.add('hidden');
+      $('#ytHolder').classList.remove('hidden');
+      await loadYTApi();
+      if (yt) { yt.cueVideoById(id); return; }
+      await new Promise((resolve) => {
+        yt = new YT.Player('yt', {
+          videoId: id,
+          playerVars: { playsinline: 1, rel: 0, modestbranding: 1 },
+          events: {
+            onReady: () => { ytReady = true; yt.setVolume(+$('#vol').value); resolve(); },
+            onStateChange: onYTState,
+          },
+        });
+      });
+    } else {
+      kind = 'file';
+      if (yt) { try { yt.stopVideo(); } catch {} }
+      if (hls) { hls.destroy(); hls = null; }
+      $('#ytHolder').classList.add('hidden');
+      video.classList.remove('hidden');
+      video.volume = $('#vol').value / 100;
+      const isHls = /\.m3u8(\?|$)/i.test(src);
+      if (isHls && window.Hls && Hls.isSupported()) {
+        hls = new Hls({ startPosition: startAt || -1, maxBufferLength: 30 });
+        hls.on(Hls.Events.ERROR, (_e, d) => {
+          if (!d.fatal) return;
+          if (d.type === Hls.ErrorTypes.MEDIA_ERROR) return hls.recoverMediaError();
+          onPlaybackError();
+        });
+        hls.loadSource(src);
+        hls.attachMedia(video);
+      } else {
+        video.src = src; // mp4/webm direct, ou HLS natif (Safari / iPhone)
+      }
+    }
+  },
+  play() { return kind === 'yt' ? (ytReady && yt.playVideo(), Promise.resolve()) : video.play(); },
+  pause() { kind === 'yt' ? ytReady && yt.pauseVideo() : video.pause(); },
+  seek(t) { kind === 'yt' ? ytReady && yt.seekTo(t, true) : (video.currentTime = t); },
+  time() { return kind === 'yt' ? (ytReady ? yt.getCurrentTime() : 0) : video.currentTime; },
+  paused() { return kind === 'yt' ? (!ytReady || yt.getPlayerState() !== YT.PlayerState.PLAYING) : video.paused; },
+  volume(v) { kind === 'yt' ? ytReady && yt.setVolume(v) : (video.volume = v / 100); },
+};
+
+/* ----- Format non lu par le navigateur → mode compatible VLC ----- */
+let errorHandledFor = null;
+function switchToCompat(reason) {
+  if (!state?.video || state.video.mode === 'compat' || errorHandledFor === currentSrc) return;
+  errorHandledFor = currentSrc;
+  if (amHost()) {
+    toast(reason + ' → passage en mode compatible VLC…');
+    socket.emit('load', { src: state.video.original || state.video.src, mode: 'compat' });
+  } else {
+    toast(reason + '. L\'hôte peut activer le mode compatible VLC.');
+  }
+}
+function onPlaybackError() {
+  if (state?.video?.mode === 'compat') toast('Le flux ne répond plus… essaie ⟳ Resync');
+  else switchToCompat('Ton navigateur ne lit pas ce format');
+}
+video.addEventListener('error', () => { if (video.getAttribute('src') || hls) onPlaybackError(); });
+// Vidéo qui démarre sans image (HEVC…) ou sans son (AC3, DTS…) : typique des fichiers "VLC"
+video.addEventListener('playing', () => {
+  const src = currentSrc;
+  setTimeout(() => {
+    if (src !== currentSrc || video.paused || state?.video?.mode === 'compat') return;
+    if (video.videoWidth === 0) switchToCompat('Pas d\'image');
+    else if (video.webkitAudioDecodedByteCount === 0 && video.mozHasAudio !== true) switchToCompat('Pas de son');
+  }, 4000);
+});
+
+function autoMode(url) {
+  if (url.startsWith('/videos/')) return /\.(mp4|webm|m4v|mov|ogv)$/i.test(url) ? 'direct' : 'compat';
+  if (youtubeId(url)) return 'direct';
+  let u; try { u = new URL(url); } catch { return 'compat'; }
+  if (location.protocol === 'https:' && u.protocol === 'http:') return 'compat'; // bloqué par le navigateur sinon
+  return /\.(mp4|webm|m4v|mov|ogv|m3u8)$/i.test(u.pathname) ? 'direct' : 'compat';
+}
+function hostLoad(src) {
+  socket.emit('load', { src, mode: $('#forceCompat').checked ? 'compat' : autoMode(src) });
+}
+
+/* ----- L'hôte envoie ses actions ----- */
+function hostEmit(evt) { if (amHost() && kind) socket.emit(evt, { time: player.time() }); }
+video.addEventListener('play', () => hostEmit('play'));
+video.addEventListener('pause', () => hostEmit('pause'));
+video.addEventListener('seeked', () => hostEmit('seek'));
+function onYTState(e) {
+  if (e.data === YT.PlayerState.PLAYING) { hostEmit('play'); $('#tapToSync').classList.add('hidden'); }
+  else if (e.data === YT.PlayerState.PAUSED) hostEmit('pause');
+}
+setInterval(() => {
+  if (amHost() && kind) socket.emit('heartbeat', { time: player.time(), playing: !player.paused() });
+}, 3000);
+
+/* ----- Les spectateurs suivent l'hôte ----- */
+let lastRemote = null;
+async function applyRemote(s) {
+  lastRemote = s;
+  if (amHost() || !kind) return;
+  const live = state?.video?.live; // flux en direct (IPTV…) : tout le monde est au direct, pas de recalage
+  let target = targetTime(s);
+  if (video.seekable.length && kind === 'file') target = Math.min(target, video.seekable.end(video.seekable.length - 1) - 0.5);
+  const drift = live ? 0 : player.time() - target;
+  if (Math.abs(drift) > 1.2) player.seek(target);
+  if (s.playing && player.paused()) {
+    try { await player.play(); } catch { $('#tapToSync').classList.remove('hidden'); }
+    if (kind === 'yt') setTimeout(() => { if (lastRemote.playing && player.paused()) $('#tapToSync').classList.remove('hidden'); }, 2500);
+  } else if (!s.playing && !player.paused()) player.pause();
+  $('#syncInfo').textContent = Math.abs(drift) < 1.2 ? '✓ synchro' : '↻ recalage…';
+}
+socket.on('control', (c) => applyRemote(c));
+$('#tapToSync button').onclick = async () => {
+  $('#tapToSync').classList.add('hidden');
+  if (lastRemote) { player.seek(targetTime(lastRemote)); try { await player.play(); } catch {} }
+};
+$('#resync').onclick = () => { if (lastRemote) { player.seek(targetTime(lastRemote)); applyRemote(lastRemote); } };
+video.addEventListener('playing', () => $('#tapToSync').classList.add('hidden'));
+
+/* ---------- État du salon ---------- */
+socket.on('state', async (s) => {
+  const wasHost = amHost();
+  state = s;
+  $('#count').textContent = `${s.users.length}/${s.max}`;
+  $('#count2').textContent = `(${s.users.length})`;
+  const host = amHost();
+  $('#hostPanel').classList.toggle('hidden', !host);
+  $('#roleBadge').textContent = host ? '👑 Tu es l\'hôte' : '👀 Spectateur';
+  $('#syncInfo').classList.toggle('hidden', host);
+  video.controls = host;
+  $('#blocker').classList.toggle('hidden', host || !s.video);
+  if (host && !wasHost) { refreshVideos(); toast('Tu es maintenant l\'hôte 👑'); }
+  renderUsers();
+  $('#compatBtn').classList.toggle('hidden', !host || !s.video || s.video.mode === 'compat' || !!youtubeId(s.video.src));
+  if (s.video && s.video.src !== currentSrc) {
+    await player.load(s.video.src, s.video.live ? -1 : targetTime(s));
+    if (kind === 'file') await new Promise((r) => video.readyState >= 1 ? r() : video.addEventListener('loadedmetadata', r, { once: true }));
+  }
+  applyRemote({ playing: s.playing, time: s.time, serverTime: s.serverTime });
+});
+
+function renderUsers() {
+  const list = $('#userList'); list.innerHTML = '';
+  const sorted = [...state.users].sort((a, b) => (b.id === state.hostId) - (a.id === state.hostId));
+  for (const u of sorted) {
+    const row = document.createElement('div'); row.className = 'user';
+    const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = u.color;
+    const name = document.createElement('span'); name.className = 'name';
+    name.textContent = (u.id === state.hostId ? '👑 ' : '') + u.name + (u.id === me ? ' (toi)' : '');
+    row.append(dot, name);
+    if (amHost() && u.id !== me) {
+      const b = document.createElement('button'); b.textContent = 'Donner l\'hôte';
+      b.onclick = () => socket.emit('give-host', { id: u.id });
+      row.append(b);
+    }
+    list.append(row);
+  }
+}
+
+/* ---------- Contrôles de l'hôte ---------- */
+$('#loadBtn').onclick = () => { const src = $('#srcIn').value.trim(); if (src) { hostLoad(src); $('#srcIn').value = ''; } };
+$('#srcIn').onkeydown = (e) => { if (e.key === 'Enter') $('#loadBtn').click(); };
+$('#localVideos').onchange = (e) => { if (e.target.value) hostLoad(e.target.value); e.target.value = ''; };
+$('#compatBtn').onclick = () => state?.video && socket.emit('load', { src: state.video.original || state.video.src, mode: 'compat' });
+$('#refreshVideos').onclick = refreshVideos;
+async function refreshVideos() {
+  const sel = $('#localVideos');
+  const files = await fetch('/api/videos').then((r) => r.json()).catch(() => []);
+  sel.innerHTML = `<option value="">— Films du dossier /videos (${files.length}) —</option>`;
+  for (const f of files) { const o = document.createElement('option'); o.value = f.src; o.textContent = f.name; sel.append(o); }
+}
+
+/* ---------- Barre locale ---------- */
+$('#vol').oninput = (e) => player.volume(+e.target.value);
+$('#fs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : $('#playerWrap').requestFullscreen();
+$('#copyLink').onclick = async () => {
+  const link = location.origin + '/?salon=' + roomId;
+  try { await navigator.clipboard.writeText(link); toast('Lien copié ! Partage-le à ta commu'); } catch { prompt('Lien du salon :', link); }
+};
+
+/* ---------- Chat ---------- */
+document.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
+  $('#chatLog').classList.toggle('hidden', b.dataset.tab !== 'chatLog');
+  $('#userList').classList.toggle('hidden', b.dataset.tab !== 'userList');
+});
+$('#chatForm').onsubmit = (e) => {
+  e.preventDefault();
+  const text = $('#chatIn').value.trim();
+  if (text) socket.emit('chat', { text });
+  $('#chatIn').value = '';
+};
+socket.on('chat', (m) => {
+  const log = $('#chatLog');
+  const stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 30;
+  const p = document.createElement('p'); p.className = 'msg' + (m.system ? ' sys' : '');
+  if (m.system) p.textContent = m.text;
+  else {
+    const b = document.createElement('b'); b.textContent = m.name; b.style.color = m.color;
+    p.append(b);
+    if (m.host) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = 'HÔTE'; p.append(t); }
+    p.append(document.createTextNode(' : ' + m.text));
+  }
+  log.append(p);
+  while (log.children.length > 300) log.firstChild.remove();
+  if (stick) log.scrollTop = log.scrollHeight;
+});
+
+/* ---------- Réactions ---------- */
+for (const e of ['😂', '😱', '❤️', '🔥', '👏', '😭']) {
+  const b = document.createElement('button'); b.className = 'emoji'; b.textContent = e;
+  b.onclick = () => socket.emit('react', { emoji: e });
+  $('#emojiBar').append(b);
+}
+socket.on('react', ({ emoji }) => {
+  const box = $('#reactions');
+  if (box.children.length > 40) return;
+  const f = document.createElement('span'); f.className = 'floater'; f.textContent = emoji;
+  f.style.left = (5 + Math.random() * 85) + '%';
+  box.append(f); setTimeout(() => f.remove(), 2700);
+});
+
+function toast(t) { const el = $('#toast'); el.textContent = t; el.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => el.style.opacity = 0, 2500); }
+</script>
+</body>
+</html>
